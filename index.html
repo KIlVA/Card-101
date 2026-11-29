@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Card 101 — Free Holographic Card Generator (Image to GIF/MP4)</title>
+<meta name="description" content="Turn any image into a looping holographic foil card in your browser. Pick Classic, Film or Burst and export a 9:16 GIF or MP4. Free, no upload, no sign-up.">
+<link rel="canonical" href="https://kilva.github.io/Card-101/">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23000'/%3E%3Crect x='9' y='5' width='14' height='22' rx='2' fill='%23fff'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Card 101">
+<meta property="og:title" content="Card 101 — Free Holographic Card Generator (Image to GIF/MP4)">
+<meta property="og:description" content="Turn any image into a looping holographic foil card in your browser. Pick Classic, Film or Burst and export a 9:16 GIF or MP4. Free, no upload, no sign-up.">
+<meta property="og:url" content="https://kilva.github.io/Card-101/">
+<meta property="og:image" content="https://kilva.github.io/Card-101/assets/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Card 101: a holographic card in front of the title on a star field">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Card 101 — Free Holographic Card Generator (Image to GIF/MP4)">
+<meta name="twitter:description" content="Turn any image into a looping holographic foil card in your browser. Pick Classic, Film or Burst and export a 9:16 GIF or MP4. Free, no upload, no sign-up.">
+<meta name="twitter:image" content="https://kilva.github.io/Card-101/assets/og.jpg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "Card 101", "url": "https://kilva.github.io/Card-101/", "description": "Turn any image into a looping holographic foil card in your browser. Pick Classic, Film or Burst and export a 9:16 GIF or MP4. Free, no upload, no sign-up.", "applicationCategory": "MultimediaApplication", "operatingSystem": "Any modern browser with WebGL", "browserRequirements": "Requires WebGL", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "image": "https://kilva.github.io/Card-101/assets/og.jpg", "license": "https://opensource.org/licenses/MIT", "codeRepository": "https://github.com/KIlVA/Card-101", "author": {"@type": "Person", "name": "Vian", "url": "https://github.com/KIlVA", "sameAs": ["https://github.com/KIlVA", "https://www.linkedin.com/in/weiweilin6/"]}, "keywords": "holographic card, holo card generator, foil card effect, WebGL, image to GIF, image to MP4"}</script>
+<style>
+  :root{--dim:#8a8a8a;--err:#ff7a6b;--d:clamp(140px,16vw,210px);font-family:system-ui,sans-serif}
+  *{box-sizing:border-box}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  html,body{margin:0;height:100%;background:#000;color:#fff;font-size:13px;overflow:hidden}
+  button{all:unset;cursor:pointer;font:inherit;color:#fff}
+  button:disabled{opacity:.35;cursor:default}
+
+  /* one page, top to bottom: title row · label · card stage · export · looks */
+  /* one canvas = background + card. The stage only tells it where the card should sit. */
+  #gl{position:fixed;inset:0;width:100%;height:100%;z-index:0;touch-action:none;opacity:0;transition:opacity .14s ease-out}
+  #stage{position:fixed;inset:88px 0 calc(var(--d) + 132px);pointer-events:none}
+  body.drag #gl{filter:brightness(.6)}
+  body.drag #hero{opacity:.35}
+  .ui{position:fixed;z-index:2}
+  .t{background:linear-gradient(currentColor,currentColor) 0 100%/0 1px no-repeat;transition:background-size .3s ease,opacity .2s}
+  .t:hover,.t:focus-visible{background-size:100% 1px}
+
+  #hero{left:50%;top:calc(50% - (var(--d) + 44px) / 2);margin:0;text-align:center;font-weight:800;text-transform:uppercase;font-size:clamp(72px,19vw,320px);line-height:.84;letter-spacing:-.04em;
+    mix-blend-mode:difference;pointer-events:none;transition:opacity .3s;transform:translate(calc(-50% + var(--mx,0) * -18px),calc(-50% + var(--my,0) * -12px))}   /* difference: inverts wherever the card sits behind it */
+  body.started #hero{opacity:0}
+  #logo{left:20px;top:18px;margin:0;font-size:clamp(14px,1.4vw,18px);font-weight:800;text-transform:uppercase;letter-spacing:-.01em;opacity:0;transition:opacity .4s .15s;pointer-events:none}
+  body.started #logo{opacity:1}
+  #top{right:20px;top:18px;display:flex;gap:14px;align-items:center}
+  #msg{color:var(--dim);font-size:12px}
+  #talk{font-size:clamp(14px,1.4vw,18px);font-weight:400;text-transform:uppercase}
+
+  /* contact drawer (slides in from the right) */
+  #drawer{position:fixed;z-index:5;top:0;right:0;bottom:0;width:clamp(320px,28vw,520px);padding:18px 20px;background:#fff;color:#000;transform:translateX(100%);transition:transform .6s cubic-bezier(.7,0,.2,1)}
+  body.talk #drawer{transform:none}
+  #drawer button{color:#000}
+  #drawer header{display:flex;justify-content:space-between;font-size:12px;text-transform:uppercase}
+  #shut{font-size:22px;line-height:.6}
+  #links{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .btn svg{width:14px;height:14px;flex:none;fill:currentColor}
+  .btn{display:inline-flex;align-items:center;gap:7px;box-sizing:border-box;padding:6px 12px;border:1px solid #000;font-size:12px;text-transform:uppercase;color:inherit;text-decoration:none;transition:background .25s,color .25s}
+  a.btn:hover,a.btn:focus-visible{background:#000;color:#fff}
+  #drawer p{margin:56px 0 0;font-size:clamp(18px,1.7vw,26px);line-height:1.08;font-weight:500;text-transform:uppercase}
+  #msg.err{color:var(--err)}
+  #ink{appearance:none;width:14px;height:14px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer}
+  #ink::-webkit-color-swatch-wrapper{padding:0}
+  #ink::-webkit-color-swatch{border:0;border-radius:50%}
+  #ink[hidden]{display:none}
+  #prog{position:fixed;left:0;top:0;z-index:3;height:1px;width:100%;background:#fff;transform:scaleX(0);transform-origin:left;transition:transform .12s linear}
+
+  #pick{left:50%;translate:-50% 0;white-space:nowrap;font-size:clamp(16px,1.8vw,22px);font-weight:600;transition:opacity .4s,visibility .4s}   /* top is set by fit(): just above the card */
+  body:not(.armed) #pick{opacity:0;visibility:hidden}
+  body:not(.ready) #pick{mix-blend-mode:difference;font-weight:300}
+  body:not(.ready) #pick::after{content:"";position:absolute;left:50%;top:100%;margin:6px 0 0 -8px;border:8px solid transparent;border-top:13px solid #fff;border-bottom:0;animation:bob 1.6s ease-in-out infinite}
+  body.ready #pick{color:var(--dim);font-size:13px;font-weight:400}
+  @keyframes bob{50%{transform:translateY(7px)}}
+
+  #out{left:0;right:0;bottom:calc(var(--d) + 72px);height:40px;display:flex;justify-content:center;align-items:center;gap:28px;pointer-events:none;transition:opacity .4s,visibility .4s}
+  #out>*{pointer-events:auto}
+  body:not(.ready) #out,body:not(.armed) #out{opacity:0;visibility:hidden}
+  #export{display:block;box-sizing:border-box;padding:6px 16px;border:1px solid #fff;color:#fff;font-size:12px;text-transform:uppercase;transition:background .25s,color .25s}
+  #export:hover,#export:focus-visible{background:#fff;color:#000}
+  #fmts{display:flex;gap:28px;font-size:18px;font-weight:600}
+  #out[data-o="1"] #export,#out:not([data-o="1"]) #fmts{display:none}
+
+  /* three looks = three overlapping rings on a hairline: hover fills + turns the plus, current one is solid */
+  #words{left:0;right:0;bottom:48px;height:var(--d);display:flex;justify-content:center;align-items:center}
+  #words::before{content:"";position:absolute;left:0;right:0;top:calc(50% - var(--d) * .12);height:1px;background:rgba(255,255,255,.22)}
+  .word{position:relative;box-sizing:border-box;width:var(--d);height:var(--d);margin:0 calc(var(--d) * -.09);padding-top:38px;border:1px solid rgba(255,255,255,.22);border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:clamp(17px,1.6vw,22px);font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:rgba(255,255,255,.65);
+    transition:background .5s,border-color .5s,color .5s,transform .6s cubic-bezier(.2,.7,.2,1)}
+  .word::before{content:"+";position:absolute;left:50%;top:calc(50% - var(--d) * .12);translate:-50% -50%;font-size:30px;font-weight:300;line-height:1;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+  .word:hover,.word:focus-visible{z-index:1;transform:scale(1.07);background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.7);color:#fff}
+  .word:hover::before,.word:focus-visible::before{transform:rotate(90deg)}
+  .word[aria-pressed="true"]{background:#fff;border-color:#fff;color:#000}
+
+  /* cursor: a dot plus a trailing ring; the ring swells over the card, fills over anything clickable, inverts on white (difference) */
+  html.cur,html.cur *{cursor:none!important}
+  #dot,#ring{position:fixed;left:0;top:0;z-index:9;pointer-events:none;mix-blend-mode:difference;opacity:0;transition:opacity .2s}
+  html.cur #dot,html.cur #ring{opacity:1}
+  #dot{width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff;transition:opacity .2s,scale .3s}
+  #ring{width:34px;height:34px;margin:-17px 0 0 -17px;border:1px solid #fff;border-radius:50%;transition:opacity .2s,scale .4s cubic-bezier(.2,.7,.2,1),background .3s}
+  #ring[data-s="card"]{scale:2.2}
+  #ring[data-s="link"]{scale:1.6;background:#fff}
+  #ring[data-s="link"]+#dot{scale:0}
+  html.down #ring{scale:.8}
+
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="stage"></main>
+<div id="ring" aria-hidden="true"></div><div id="dot" aria-hidden="true"></div>
+<canvas id="gl"></canvas>
+
+<h1 id="hero" class="ui">Card<br>101</h1>
+<p class="sr">Card 101 is a free holographic card generator that runs in your browser. Drop in an image and it becomes a looping holographic foil card. Choose Classic (rainbow foil on a star field), Film (pure black with drifting light and glinting grain) or Burst (iridescent facets with a wave of ASCII characters), then export a 9:16 GIF or MP4. Everything is rendered locally with WebGL and your image is never uploaded.</p>
+<noscript><p class="sr">Card 101 needs JavaScript and WebGL to render holographic cards.</p></noscript>
+<div id="logo" class="ui" aria-hidden="true">Card 101</div>
+<div id="top" class="ui">
+  <span id="msg" role="status"></span>
+  <input type="color" id="ink" value="#8ae8ff" title="Burst glyph colour" aria-label="Burst glyph colour" hidden>
+  <button id="talk" class="t">Let's talk 👏</button>
+</div>
+<aside id="drawer" aria-label="Get in touch" inert>
+  <header>Get in touch<button id="shut" aria-label="Close">×</button></header>
+  <div id="links">
+    <a class="btn" href="mailto:linv0106@gmail.com"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v14H2zm2.4 2L12 12.6 19.6 7zM4 8.9V17h16V8.9l-8 5.8z"/></svg>Email</a>
+    <a class="btn" href="https://www.linkedin.com/in/weiweilin6/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>LinkedIn</a>
+    <a class="btn" href="https://github.com/KIlVA" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+  </div>
+  <p>Hi, I'm Vian, the developer of this website. If you are interested in knowing more about me or the project, email me and let's talk!</p>
+</aside>
+<button id="pick" class="ui t">Drop an image</button>
+<div id="out" class="ui">
+  <button id="export">EXPORT</button>
+  <div id="fmts"><button id="gif" class="t">GIF</button><button id="vid" class="t">MP4</button></div>
+</div>
+<div id="words" class="ui" role="group" aria-label="Look">
+  <button class="word" data-p="0">Classic</button>
+  <button class="word" data-p="1">Film</button>
+  <button class="word" data-p="2">Burst</button>
+</div>
+<div id="prog"></div>
+<input type="file" id="file" accept="image/*" hidden>
+
+<script>
+// Three looks, each = card surface + background: 0 Classic (black room, foil), 1 Film (lenticular print, frosted grain, film stock), 2 Burst (radial crystal facets, ASCII field).
+// Every time-varying term is an integer multiple of the loop phase p, so the loop is seamless.
+const $ = id => document.getElementById(id);
+const TAU = Math.PI * 2, N = 60, FPS = 15, VFPS = 30, PERIOD = N / FPS, MAXW = 1600;   // 4 s loop
+const cv = $('gl'), msg = $('msg'), prog = $('prog');
+const gl = cv.getContext('webgl', { alpha: false, antialias: false, preserveDrawingBuffer: true });
+if (!gl) { $('hero').textContent = 'No WebGL'; throw 0; }
+
+// ---------------------------------------------------------------- shaders
+const GLSL_COMMON = `
+const float TAU = 6.28318530718;
+float sq(float x){ return x * x; }
+float hash2(vec2 c){ return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
+vec3 filmHue(float t){                      // Film palette: cyclic green -> blue -> orange -> pink
+  const vec3 G = vec3(.30, .85, .40), B = vec3(.08, .36, .92), O = vec3(1., .52, .12), P = vec3(1., .22, .56);
+  t = fract(t) * 4.; float i = floor(t), f = smoothstep(0., 1., fract(t));
+  if (i < 1.) return mix(G, B, f); if (i < 2.) return mix(B, O, f); if (i < 3.) return mix(O, P, f); return mix(P, G, f);
+}`;
+const VS_CARD = `
+attribute vec3 a_pos; attribute vec2 a_uv;
+uniform mat3 u_R; uniform float u_cam, u_k; uniform vec2 u_center, u_canvas;
+varying vec2 v_uv;
+void main(){
+  vec3 p = u_R * a_pos * u_k;
+  float d = u_cam - p.z;
+  vec2 s = vec2(p.x, -p.y) * u_cam / d + u_center;
+  gl_Position = vec4(vec2(s.x / u_canvas.x * 2. - 1., 1. - s.y / u_canvas.y * 2.) * d, 0., d);
+  v_uv = a_uv;
+}`;
+const FS_CARD = `
+precision highp float;
+varying vec2 v_uv;
+uniform sampler2D u_tex;
+uniform vec2 u_card, u_L2, u_spot, u_anch[3];
+uniform vec3 u_foil;
+uniform float u_a, u_mode, u_lit, u_k, u_sn, u_cs, u_c, u_ry, u_Ls, u_preset, u_p;
+const float C35 = .819152, S35 = .573576;
+${GLSL_COMMON}
+vec3 rainbow(float t){ return .5 + .5 * cos(TAU * (t + vec3(0., .33, .67))); }
+float lum(vec2 uv){ return dot(texture2D(u_tex, uv).rgb, vec3(.2126, .7152, .0722)); }
+float star(vec2 d, float L){
+  d = abs(d);
+  float ah = clamp(1. - d.x / L, 0., 1.); ah *= clamp(1. - d.y / (1.6 * ah + .35), 0., 1.);
+  float av = clamp(1. - d.y / L, 0., 1.); av *= clamp(1. - d.x / (1.6 * av + .35), 0., 1.);
+  return clamp(ah + av, 0., 1.) * .9 + exp(-dot(d, d) / (2. * sq(L * .16)));
+}
+void main(){
+  if (u_mode > .5) {                       // card edge: 8 layers of brushed metal
+    float k = floor(v_uv.y * 8.);
+    float st = .5 + .5 * sin(v_uv.x * 180. + sin(v_uv.x * 53.) * 3.);
+    float slab = (mod(k, 2.) < .5 ? .8 : .6) * (.74 + .26 * st);
+    gl_FragColor = vec4(u_foil * u_lit * slab, u_a);
+    return;
+  }
+  vec2 ctr = .5 * u_card, px = v_uv * u_card;
+  float R = floor(.055 * u_card.x);
+  vec2 q = abs(px - ctr) - (ctr - vec2(R));
+  float m = clamp(.5 - (length(max(q, vec2(0.))) + min(max(q.x, q.y), 0.) - R) * u_k, 0., 1.);
+  if (m <= 0.) discard;
+
+  vec3 img = texture2D(u_tex, v_uv).rgb;
+  float L = dot(img, vec3(.2126, .7152, .0722));
+  float dark = 1. - smoothstep(.14, .42, L);
+  float foilm = smoothstep(.60, .86, L) * .85;
+  float subj = clamp(1. - dark - foilm, 0., 1.);
+
+  vec2 t = 1. / u_card;                    // Sobel line-art relief
+  float a = lum(v_uv + vec2(-t.x, -t.y)), b = lum(v_uv + vec2(0., -t.y)), c = lum(v_uv + vec2(t.x, -t.y));
+  float d = lum(v_uv + vec2(-t.x, 0.)),                                   f = lum(v_uv + vec2(t.x, 0.));
+  float g = lum(v_uv + vec2(-t.x, t.y)),  h = lum(v_uv + vec2(0., t.y)),  i = lum(v_uv + vec2(t.x, t.y));
+  float gx = (c + 2. * f + i) - (a + 2. * d + g), gy = (g + 2. * h + i) - (a + 2. * b + c);
+  float relief = gx * u_L2.x + gy * u_L2.y;
+
+  vec2 xy = v_uv * 2. - 1.;
+  float ar = u_card.x / u_card.y;
+  float sweep = exp(-sq((xy.x * C35 + xy.y * S35 - u_c) / .32));
+  vec2 dd0 = xy - u_spot;
+  float spot = exp(-dot(dd0, dd0) / (2. * .42 * .42));
+
+  if (u_preset < .5) {
+    // ---- Classic: rainbow bands + sweep + foil + sparkle
+    float amp = smoothstep(2., 4., 7. * u_k);  // fade the grating when its on-screen period < 2px (moire)
+    float gr = .5 + .5 * amp * sin(TAU * (xy.x * u_card.x + xy.y * u_card.y) / 7. + 2.5 * sin(u_ry));
+    float tilt = abs(u_sn) * .7 + abs(u_cs) * .5;
+    float iri = dark * (.14 + .20 * tilt) + subj * .20;
+    float h1 = fract(xy.x * .80 + xy.y * .35 + .30 * u_sn + .10 * u_cs);
+    float h2 = fract(xy.x * -.40 + xy.y * .70 - .22 * u_sn + .16 * u_cs);
+    img += rainbow(h1) * iri * .34 * (.55 + .45 * gr);
+    img += rainbow(h2) * iri * .20;
+    img += relief * .55 * (.35 + .65 * subj);
+    img += (sweep * .20 + spot * .08) * (.55 + .45 * gr);
+    float fa = foilm * (.20 + .62 * sweep + .18 * spot);
+    img = img * (1. - .40 * fa) + (u_foil * .60 + rainbow(h1) * .35) * fa;
+    img *= .93;                                              // tame glare: white card tops out ~237, not clipped
+    for (int j = 0; j < 3; j++) {
+      vec2 an = u_anch[j];
+      float inten = .10 + 1.25 * exp(-2. * sq(((an.x * 2. - 1.) * C35 + (an.y * 2. - 1.) * S35 - u_c) / .16));
+      img += star((v_uv - an) * u_card, u_Ls) * vec3(1., .97, .88) * clamp(inten, 0., 1.);
+    }
+  } else if (u_preset < 1.5) {
+    // ---- Film (restrained): lenticular strips sample a muted Film gradient; light stipple grain on band edges
+    vec2 bt = 2.5 * t;                                        // frosted: blend a 4-tap blur, lift blacks, grain everywhere
+    vec3 bl = .25 * (texture2D(u_tex, v_uv + vec2(bt.x, bt.y)).rgb + texture2D(u_tex, v_uv - vec2(bt.x, bt.y)).rgb
+                   + texture2D(u_tex, v_uv + vec2(-bt.x, bt.y)).rgb + texture2D(u_tex, v_uv + vec2(bt.x, -bt.y)).rgb);
+    img = mix(img, bl, .45);
+    float pitch = u_card.x * .03;
+    float sx = floor(px.x / pitch), fs = fract(px.x / pitch);
+    float xq = ((sx + .5) * pitch / u_card.x) * 2. - 1.;
+    vec2 ap = vec2(mix(xy.x, xq, .8) + .22 * u_sn * (fs - .5), xy.y);
+    vec2 cen = vec2(-.25 + .45 * u_sn, -.10 + .25 * u_cs);
+    vec2 dv = (ap - cen) * vec2(ar * .8, 1.1);
+    float hue = length(dv) * 1.1 + .10 * u_sn + .06 * u_cs;
+    vec3 ac = filmHue(hue);
+    ac = mix(vec3(dot(ac, vec3(.333))), ac, .5);              // pull the palette toward grey
+    float tr = 1. - abs(fract(hue * 4.) - .5) * 2.;           // 1 at band transitions
+    vec3 sl = (1. - 2. * ac) * img * img + 2. * ac * img;     // soft-light
+    img = mix(img, sl, .45);
+    img += ac * dark * .16 * (.8 + .2 * tr);
+    img = mix(img, img * (.8 + .4 * ac), subj * .12);
+    img += relief * .25 * (.35 + .65 * subj);
+    img *= .94 + .10 * sin(3.14159 * fs);                     // lenticular ridge shading
+    img += sweep * .06 * (.4 + .6 * dark);
+    float n = hash2(floor(px / 3.)) - .5;                     // static 3px stipple (coarser = far smaller GIF)
+    img = img * .90 + .045 + vec3(.01, .008, .006);           // milky veil
+    img += n * (.04 + .04 * tr * (dark + .4)) + (hash2(floor(px / 7.) + 3.) - .5) * .025;
+  } else {
+    // ---- Burst: fine polar-checker (diamond) facets, soft orbiting flash, faint pulse rings
+    vec2 off = vec2(.10 * u_sn, .08 * u_cs);
+    vec2 dv = (xy - off) * vec2(ar, 1.);
+    float r = length(dv), ang = atan(dv.y, dv.x);
+    float fa = ang / TAU * 80., fi = floor(fa), ff = fract(fa), fr = floor(r * 14.);
+    float chk = mod(fi + fr, 2.);
+    float shade = mix(.72, 1., chk) * (.85 + .15 * (1. - abs(2. * ff - 1.)));
+    float hh = fract(fi * .037 + fr * .09 + .35 * u_sn + .25 * u_cs);
+    vec3 film = mix(vec3(1.), rainbow(hh), .22 + .12 * abs(u_sn));
+    float da = atan(sin(ang - u_p), cos(ang - u_p));
+    float flash = exp(-da * da / .04) * (.55 + .45 * smoothstep(1.5, 0., r));
+    float ring = pow(.5 + .5 * sin(r * 16. - 3. * u_p), 10.) * exp(-r * .9);
+    float k = (.18 + .55 * dark + .10 * subj) * smoothstep(.12, .40, r);   // weaker over the subject and at the pivot
+    img = mix(img, img * (.75 + .35 * shade) + film * shade * .14, k * .8);
+    img += (flash * .30 + ring * .15) * film * (.35 + .65 * k);
+    img += foilm * (.10 + .70 * flash) * rainbow(hh) * .5;
+    img += relief * .35 * (.35 + .65 * subj);
+    for (int j = 0; j < 3; j++) {
+      vec2 an = u_anch[j];
+      vec2 va = ((an * 2. - 1.) - off) * vec2(ar, 1.);
+      float aa = atan(va.y, va.x), ad = atan(sin(aa - u_p), cos(aa - u_p));
+      float inten = .20 + 1.4 * exp(-ad * ad / .06);
+      img += star((v_uv - an) * u_card, u_Ls * 1.3) * vec3(1., .97, .9) * clamp(inten, 0., 1.);
+    }
+  }
+  gl_FragColor = vec4(clamp(img, 0., 1.), m * u_a);
+}`;
+const VS_BG = `attribute vec2 a_pos; void main(){ gl_Position = vec4(a_pos, 0., 1.); }`;
+const FS_BG = `
+precision highp float;
+uniform vec2 u_canvas, u_ctr, u_half; uniform float u_ref, u_p, u_preset;
+uniform sampler2D u_atlas; uniform vec3 u_ascii;
+${GLSL_COMMON}
+float hs(vec2 c, float s){ return fract(sin(dot(c, vec2(127.1, 311.7)) + s * 74.7) * 43758.5453); }
+void main(){
+  vec2 fc = vec2(gl_FragCoord.x, u_canvas.y - gl_FragCoord.y);
+  vec2 q = (fc - u_ctr) / (.5 * u_ref);    // card-centred; card half-width = u_half.x
+  if (u_preset < .5) {                     // Classic: black + dust + twinkling cross flashes
+    vec3 col = vec3(0.);
+    float S = u_ref / 80.;
+    vec2 cell = floor(fc / S), f = fc - cell * S;
+    if (hs(cell, 0.) < .12) {
+      vec2 d = f - S * (.25 + .5 * vec2(hs(cell, 1.), hs(cell, 2.)));
+      float r = u_ref * .0014;
+      float tw = .4 + .6 * (.5 + .5 * sin((1. + floor(hs(cell, 4.) * 3.)) * u_p + TAU * hs(cell, 5.)));
+      col += mix(vec3(1.), vec3(.65, .8, 1.), hs(cell, 6.)) * exp(-dot(d, d) / (2. * r * r)) * tw * (.35 + .65 * hs(cell, 7.));
+    }
+    S = u_ref / 14.; cell = floor(fc / S); f = fc - cell * S;
+    if (hs(cell, 10.) < .2) {
+      vec2 d = abs(f - S * (.4 + .2 * vec2(hs(cell, 11.), hs(cell, 12.))));
+      float tw = pow(max(0., sin((1. + floor(hs(cell, 14.) * 3.)) * u_p + TAU * hs(cell, 13.))), 3.);
+      float L = max(S * .36 * tw, 1e-3), th = u_ref * .0014;
+      float arm = exp(-d.y / th) * clamp(1. - d.x / L, 0., 1.) + exp(-d.x / th) * clamp(1. - d.y / L, 0., 1.);
+      float core = exp(-dot(d, d) / (2. * sq(u_ref * .0026)));
+      vec3 tint = mix(vec3(1., .96, .9), vec3(.7, .85, 1.), step(.5, hs(cell, 15.)));
+      col += tint * (arm * tw + core * (.2 + .8 * tw)) * (.55 + .45 * hs(cell, 16.));
+    }
+    gl_FragColor = vec4(col, 1.);
+    return;
+  }
+  if (u_preset < 1.5) {
+    // Film: pure black; two drifting diffuse lights and a softly breathing spotlight behind the card; grain glints where lit.
+    vec2 a = (q - vec2(-1.16 + .8 * sin(u_p), -.72 + .5 * cos(u_p))) * vec2(.80, .92);
+    vec2 b = (q - vec2(1.24 + .7 * cos(u_p), .48 + .5 * sin(u_p))) * vec2(.84, .98);
+    vec2 s = (q - vec2(.10 * sin(u_p), .07 * cos(u_p))) * vec2(.90, .70);
+    float lit = .28 * exp(-dot(a, a)) + .22 * exp(-dot(b, b)) + .20 * (.8 + .2 * cos(u_p)) * exp(-1.6 * dot(s, s));
+    vec2 cell = floor(fc / max(1.5, u_ref / 190.));
+    float grain = hash2(cell) - .5;
+    float glint = step(.965, hash2(cell + 17.)) * smoothstep(.05, .4, lit);
+    float rim = length(q * vec2(.84, .64));
+    float col = (lit + grain * (.012 + .16 * smoothstep(.02, .35, lit)) + glint * .28)
+              * (1. - .7 * smoothstep(1.4, 3.5, rim));
+    gl_FragColor = vec4(vec3(clamp(col, 0., 1.)), 1.);
+    return;
+  }
+  // Burst: ASCII particles. At each sway extreme a wave of glyphs leaves that side of the card, fades in slowly, then dissipates.
+  float S = u_ref / 48.;
+  vec2 cell = floor(fc / S), f = fc / S - cell;
+  vec2 cq = ((cell + .5) * S - u_ctr) / (.5 * u_ref);
+  float side = step(0., cq.x);
+  float d = length(max(abs(cq) - u_half, 0.));            // distance from the card rectangle
+  float tau = fract((u_p - mix(4.71238898, 1.57079633, side)) / TAU);
+  float s = tau - d * .3 - hs(cell, 22.) * .15;          // wave front travels outward, per-cell jitter
+  float env = smoothstep(0., .18, s) * (1. - smoothstep(.18, .55, s)) * step(.6, hs(cell, 21.));
+  float idx = floor(clamp(env, 0., .999) * 10.);
+  float gph = texture2D(u_atlas, vec2((idx + clamp(f.x, .04, .96)) / 10., clamp(f.y, .04, .96))).r;
+  gl_FragColor = vec4(u_ascii * (.30 + .45 * env) * gph, 1.);   // glyph colour (user-editable, default #8ae8ff)
+}`;
+
+function program(vs, fs) {
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o);
+    if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+  const p = gl.createProgram();
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+  gl.bindAttribLocation(p, 0, 'a_pos'); gl.bindAttribLocation(p, 1, 'a_uv');
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = { p };
+  for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) {
+    const nm = gl.getActiveUniform(p, i).name.replace(/\[0\]$/, ''); u[nm] = gl.getUniformLocation(p, nm);
+  }
+  return u;
+}
+const card = program(VS_CARD, FS_CARD), bg = program(VS_BG, FS_BG);
+const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+const vbo = gl.createBuffer(), tex = gl.createTexture(), atlas = gl.createTexture();
+
+function texParams() {
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+                        [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+}
+(() => {                                   // ASCII glyph atlas: 10 glyphs in a row, dark -> bright (unit 1)
+  const ramp = ' .:-=+*#%@', c = document.createElement('canvas'); c.width = 16 * ramp.length; c.height = 16;
+  const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, c.width, 16);
+  x.fillStyle = '#fff'; x.font = 'bold 14px monospace'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  [...ramp].forEach((ch, i) => x.fillText(ch, i * 16 + 8, 9));
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, atlas);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); texParams();
+  gl.activeTexture(gl.TEXTURE0);
+})();
+
+// ---------------------------------------------------------------- image analysis
+const FOILS = { gold: [1, .82, .45], silver: [.82, .88, 1] };
+const EDGE = [null, [1, .66, .52], [.90, .93, 1]];       // card edge colour per preset (Classic uses the auto foil)
+let asciiRGB = [138 / 255, 232 / 255, 1];
+let cardA = 0, armed = false;              // card opacity (eased in loop) / has the card been summoned yet
+let T = null, busy = false, preset = 0, name = 'card101';
+
+function analyze(d, w, h) {
+  // dominant colour: mean of the most saturated 28% pixels -> Classic foil (bluish = silver, else gold)
+  const sats = [], pick = [];
+  for (let i = 0; i < d.length; i += 16) {
+    const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+    if (mx > 38) { sats.push((mx - mn) / mx); pick.push(i); }
+  }
+  const th = sats.slice().sort((a, b) => a - b)[Math.floor(sats.length * .72)] || 0, tint = [0, 0, 0];
+  let n = 0;
+  sats.forEach((s, j) => { if (s >= th) { n++; for (let c = 0; c < 3; c++) tint[c] += d[pick[j] + c]; } });
+  const auto = n && tint[2] > tint[0] * 1.15 ? 'silver' : 'gold';
+  // sparkle anchors: local luma peaks (9x9) with a minimum spacing, 3 of them
+  const f = Math.max(1, Math.round(w / 300)), gw = Math.floor(w / f), gh = Math.floor(h / f), g = new Uint8Array(gw * gh);
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+    const i = (y * f * w + x * f) * 4; g[y * gw + x] = .2126 * d[i] + .7152 * d[i + 1] + .0722 * d[i + 2];
+  }
+  const hist = new Uint32Array(256); g.forEach(v => hist[v]++);
+  let acc = 0, cut = 255;
+  for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc >= gw * gh * .015) { cut = v; break; } }
+  const pk = [];
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+    const v = g[y * gw + x]; if (v <= cut) continue;
+    let ok = true;
+    for (let dy = -4; dy <= 4 && ok; dy++) for (let dx = -4; dx <= 4; dx++) {
+      const X = x + dx, Y = y + dy;
+      if (X >= 0 && Y >= 0 && X < gw && Y < gh && g[Y * gw + X] > v) { ok = false; break; }
+    }
+    if (ok) pk.push([v, x, y]);
+  }
+  pk.sort((a, b) => b[0] - a[0]);
+  const an = [], gap = 38 / f;
+  for (const [, x, y] of pk) {
+    if (an.every(([ax, ay]) => (x - ax) ** 2 + (y - ay) ** 2 > gap * gap)) an.push([x, y]);
+    if (an.length >= 3) break;
+  }
+  const out = an.map(([x, y]) => [(x + .5) * f / w, (y + .5) * f / h]);
+  while (out.length < 3) out.push([-9, -9]);
+  return { auto, anchors: out.flat() };
+}
+
+// ---------------------------------------------------------------- status / input
+function say(text, err) { msg.textContent = text; msg.classList.toggle('err', !!err); }
+function setProg(v) { prog.style.transform = `scaleX(${v})`; }
+
+async function loadFile(file) {
+  if (!file) return;
+  if (!file.type.startsWith('image/')) return say("That file isn't an image.", 1);
+  try {
+    const bmp = await createImageBitmap(file);
+    name = file.name.replace(/\.[^.]+$/, '') + '_card101';
+    load(bmp); arm(); start();
+  } catch (e) { say("Couldn't decode that image.", 1); }
+}
+function load(src, ph) {                      // card face = image size (shrunk only above MAXW)
+  const W = Math.min(src.width, MAXW), H = Math.round(W * src.height / src.width);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.fillStyle = '#000'; x.fillRect(0, 0, W, H); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, W, H);
+  const info = analyze(x.getImageData(0, 0, W, H).data, W, H);
+  const CW = ev(W / .652), margin = Math.floor(CW * .17), CH = ev(H + margin * 2);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); texParams();
+  // geometry: front + 4 sides (top/right/bottom/left); units = card pixels, y up
+  const thick = Math.max(5, W * .03), hw = W / 2, hh = H / 2;
+  const C = [[-hw, hh], [hw, hh], [hw, -hh], [-hw, -hh]], v = [];
+  const V = (x, y, z, u, w) => v.push(x, y, z, u, w);
+  V(C[0][0], C[0][1], 0, 0, 0); V(C[1][0], C[1][1], 0, 1, 0); V(C[2][0], C[2][1], 0, 1, 1);
+  V(C[0][0], C[0][1], 0, 0, 0); V(C[2][0], C[2][1], 0, 1, 1); V(C[3][0], C[3][1], 0, 0, 1);
+  for (let s = 0; s < 4; s++) {
+    const a = C[s], b = C[(s + 1) % 4], z = -thick;
+    V(a[0], a[1], 0, 0, 0); V(b[0], b[1], 0, 1, 0); V(b[0], b[1], z, 1, 1);
+    V(a[0], a[1], 0, 0, 0); V(b[0], b[1], z, 1, 1); V(a[0], a[1], z, 0, 1);
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+  T = { W, H, CW, CH, ...info };
+  say('');
+  document.body.classList.toggle('ready', !ph); $('pick').textContent = ph ? 'Drop an image' : 'Replace';
+  fit();
+}
+
+// live: canvas covers the whole page, card scaled to fit the middle row. export: a fixed 1080x1920 portrait frame rendered off to the side, the page never changes
+const EW = 1080, EH = 1920, BGW = 920, BGH = 1212;   // BGW x BGH = the default card's frame: the background is sized from it, never from your image
+const ev = v => Math.round(v / 2) * 2;   // even canvas size, needed by video encoders
+function view(cw, ch, k, ox, oy, ref) { cv.width = cw; cv.height = ch; Object.assign(T, { k, ox, oy, ref }); }
+let live = null;                           // last live pose + phase, to repaint the page right after an export frame
+function exportFrame(P, p) {               // render one 9:16 frame into OUT, then put the live view straight back
+  const { width: w, height: h } = cv, { k, ox, oy, ref } = T;
+  view(EW, EH, Math.min(EW / T.CW, EH * .8 / T.H), 0, 0, EW);   // card as wide as before, but never taller than 80% of the frame
+  draw(P, p); stamp();
+  view(w, h, k, ox, oy, ref);
+  if (live) draw(live.P, live.p);
+}
+function fit() {
+  if (!T || busy) return;
+  const r = $('stage').getBoundingClientRect(), s = Math.min(r.width / T.CW, r.height / T.CH), s0 = Math.min(r.width / BGW, r.height / BGH), vw = innerWidth, vh = innerHeight;
+  const f = Math.min(devicePixelRatio || 1, 1 / s, Math.sqrt(2.5e6 / (vw * vh)));   // card never above 1:1; cap total pixels
+  view(Math.round(vw * f), Math.round(vh * f), s * f, (r.left + r.width / 2 - vw / 2) * f, (r.top + r.height / 2 - vh / 2) * f, BGW * s0 * f);
+  T.s = s;
+  $('pick').style.top = Math.max(56, r.top + r.height / 2 - T.H * s / 2 - 58) + 'px';   // label hugs the card's top edge
+}
+addEventListener('resize', fit);
+
+// ---------------------------------------------------------------- render
+const mm = (A, B) => A.map(r => [0, 1, 2].map(j => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
+function rot(rx, ry, rz) {                 // R = Rz · Rx · Ry
+  const [cx, sx, cy, sy, cz, sz] = [Math.cos(rx), Math.sin(rx), Math.cos(ry), Math.sin(ry), Math.cos(rz), Math.sin(rz)];
+  return mm(mm([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]], [[1, 0, 0], [0, cx, -sx], [0, sx, cx]]), [[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]]);
+}
+const rad = d => d * Math.PI / 180;
+const autoPose = p => { const sn = Math.sin(p), cs = Math.cos(p);
+  return { sn, cs, rx: rad(10.5) * cs, ry: rad(17.5) * sn, rz: rad(2.2) * Math.sin(2 * p), fy: 7 * Math.sin(2 * p + 1.2),
+           c: 1.65 * Math.sin(p + .9), sx: -sn * .42, sy: -cs * .38 }; };
+const manualPose = (nx, ny) => ({ sn: nx, cs: ny, rx: rad(10.5) * ny, ry: rad(17.5) * nx, rz: 0, fy: 0,
+  c: 1.3 * (nx * .819 + ny * .574), sx: nx * .9, sy: ny * .9 });
+
+function draw(P, p) {
+  const { W, k, ox, oy, ref } = T, cw = cv.width, ch = cv.height;
+  const edge = EDGE[preset] || FOILS[T.auto];
+  gl.viewport(0, 0, cw, ch);
+  gl.disable(gl.BLEND);
+  gl.useProgram(bg.p);
+  gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(0); gl.disableVertexAttribArray(1);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, atlas); gl.uniform1i(bg.u_atlas, 1);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.uniform2f(bg.u_canvas, cw, ch); gl.uniform2f(bg.u_ctr, cw / 2 + ox, ch / 2 + oy); gl.uniform1f(bg.u_ref, ref);
+  gl.uniform2f(bg.u_half, W * k / ref, T.H * k / ref); gl.uniform1f(bg.u_p, p); gl.uniform1f(bg.u_preset, preset); gl.uniform3fv(bg.u_ascii, asciiRGB);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+  if (cardA < .01) return;                  // entry screen: background only
+  gl.useProgram(card.p);
+  gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(card.u_tex, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
+  const R = rot(P.rx, P.ry, P.rz);
+  gl.uniformMatrix3fv(card.u_R, false, [R[0][0], R[1][0], R[2][0], R[0][1], R[1][1], R[2][1], R[0][2], R[1][2], R[2][2]]);
+  gl.uniform1f(card.u_cam, W * 4 * k); gl.uniform1f(card.u_k, k);
+  gl.uniform2f(card.u_center, cw / 2 + ox, ch / 2 + oy + P.fy * k); gl.uniform2f(card.u_canvas, cw, ch);
+  gl.uniform2f(card.u_card, W, T.H); gl.uniform3fv(card.u_foil, edge);
+  const L2 = [.62 + Math.sin(P.ry), -.62 - Math.sin(P.rx)], ln = Math.hypot(...L2);
+  gl.uniform2f(card.u_L2, L2[0] / ln, L2[1] / ln); gl.uniform2f(card.u_spot, P.sx, P.sy);
+  gl.uniform2fv(card.u_anch, T.anchors);
+  gl.uniform1f(card.u_sn, P.sn); gl.uniform1f(card.u_cs, P.cs); gl.uniform1f(card.u_c, P.c);
+  gl.uniform1f(card.u_ry, P.ry); gl.uniform1f(card.u_Ls, Math.max(9, Math.floor(W / 24)));
+  gl.uniform1f(card.u_preset, preset); gl.uniform1f(card.u_p, p);
+  // sides: only draw faces whose outward normal points at the camera
+  const li = [.45 + P.sn * .35, -.55, .72], lm = Math.hypot(...li);
+  gl.uniform1f(card.u_mode, 1); gl.uniform1f(card.u_a, cardA); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  [[0, 1, 0], [1, 0, 0], [0, -1, 0], [-1, 0, 0]].forEach((n, s) => {
+    const z = R[2][0] * n[0] + R[2][1] * n[1] + R[2][2] * n[2];
+    if (z <= .02) return;
+    const dot = (R[0][0] * n[0] + R[0][1] * n[1] + R[0][2] * n[2]) * li[0] + (R[1][0] * n[0] + R[1][1] * n[1] + R[1][2] * n[2]) * li[1] + z * li[2];
+    gl.uniform1f(card.u_lit, .30 + .85 * Math.max(0, dot / lm));
+    gl.drawArrays(gl.TRIANGLES, 6 + 6 * s, 6);
+  });
+  gl.uniform1f(card.u_mode, 0);
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+}
+
+// live preview: auto loop; hovering tilts the card toward the pointer and eases back to the loop on leave
+let t0 = performance.now(), tgt = null, cur = { nx: 0, ny: 0 }, mix = 0;
+const root = document.documentElement, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+function onCard(e) {                       // pointer over the card face (stage centre, face = image size * scale)
+  if (!T || busy || !armed || document.body.classList.contains('talk')) return false;
+  const r = $('stage').getBoundingClientRect();
+  return Math.abs(e.clientX - r.left - r.width / 2) < T.W * T.s / 2 && Math.abs(e.clientY - r.top - r.height / 2) < T.H * T.s / 2;
+}
+addEventListener('pointermove', e => {
+  cv.style.cursor = onCard(e) ? 'pointer' : '';
+  if (!calm) { root.style.setProperty('--mx', (e.clientX / innerWidth * 2 - 1).toFixed(3)); root.style.setProperty('--my', (e.clientY / innerHeight * 2 - 1).toFixed(3)); }
+  if (!T || busy) return;
+  if (!onCard(e)) { tgt = null; return; }   // tilt only while the pointer is on the card, so it doesn't swing away as you approach
+  const r = $('stage').getBoundingClientRect(), c = v => Math.max(-1, Math.min(1, v));   // -1..1 across the card, clamped
+  tgt = { nx: c((e.clientX - r.left - r.width / 2) / (T.CW * T.s / 2)), ny: c((e.clientY - r.top - r.height / 2) / (T.CH * T.s / 2)) }; });
+root.addEventListener('pointerleave', () => { tgt = null; });
+addEventListener('pointermove', e => {     // custom cursor: mouse only, touch keeps its native behaviour
+  if (e.pointerType !== 'mouse') return;
+  if (!seen) { seen = true; rx = e.clientX; ry = e.clientY; root.classList.add('cur'); }
+  cx = e.clientX; cy = e.clientY;
+  $('ring').dataset.s = e.target.closest('a,button,input,.word') ? 'link' : onCard(e) ? 'card' : '';
+});
+addEventListener('pointerdown', () => root.classList.add('down'));
+addEventListener('pointerup', () => root.classList.remove('down'));
+const lerp = (a, b, t) => { const o = {}; for (const k in a) o[k] = a[k] + (b[k] - a[k]) * t; return o; };
+let cx = 0, cy = 0, rx = 0, ry = 0, seen = false, te0 = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  rx += (cx - rx) * (calm ? 1 : .2); ry += (cy - ry) * (calm ? 1 : .2);
+  $('ring').style.translate = `${rx}px ${ry}px`; $('dot').style.translate = `${cx}px ${cy}px`;
+  if (!T) return;
+  cardA += ((armed ? 1 : 0) - cardA) * .12;
+  const p = TAU * (((now - t0) / 1000 / PERIOD) % 1);
+  if (tgt) { cur.nx += (tgt.nx - cur.nx) * .2; cur.ny += (tgt.ny - cur.ny) * .2; }
+  mix += ((tgt ? 1 : 0) - mix) * .12;
+  const P = mix > .001 ? lerp(autoPose(p), manualPose(cur.nx, cur.ny), mix) : autoPose(p);
+  if (rec) { const pe = TAU * (((now - te0) / 1000 / PERIOD) % 1); exportFrame(autoPose(pe), pe); }   // the recording runs its own phase and pose
+  draw(P, p); live = { P, p };
+}
+requestAnimationFrame(loop);
+
+// ---------------------------------------------------------------- GIF encoder (dependency-free)
+class Buf { constructor() { this.a = new Uint8Array(1 << 20); this.n = 0; }
+  p(b) { if (this.n === this.a.length) { const t = new Uint8Array(this.n * 2); t.set(this.a); this.a = t; } this.a[this.n++] = b; }
+  w(v) { this.p(v & 255); this.p(v >> 8 & 255); }
+  get() { return this.a.subarray(0, this.n); } }
+
+function medianCut(s, n) {                 // s: flat RGB; returns palette [[r,g,b]...]
+  const idx = Int32Array.from({ length: s.length / 3 }, (_, i) => i);
+  const box = (lo, hi) => { const mn = [255, 255, 255], mx = [0, 0, 0];
+    for (let i = lo; i < hi; i++) for (let c = 0; c < 3; c++) { const v = s[idx[i] * 3 + c]; if (v < mn[c]) mn[c] = v; if (v > mx[c]) mx[c] = v; }
+    const r = mx.map((v, c) => v - mn[c]), ch = r.indexOf(Math.max(...r)); return { lo, hi, ch, score: r[ch] * (hi - lo) }; };
+  const boxes = [box(0, idx.length)];
+  while (boxes.length < n) {
+    let bi = -1;
+    boxes.forEach((b, i) => { if (b.hi - b.lo > 1 && b.score > 0 && (bi < 0 || b.score > boxes[bi].score)) bi = i; });
+    if (bi < 0) break;
+    const b = boxes[bi], mid = (b.lo + b.hi) >> 1;
+    idx.subarray(b.lo, b.hi).sort((x, y) => s[x * 3 + b.ch] - s[y * 3 + b.ch]);
+    boxes.splice(bi, 1, box(b.lo, mid), box(mid, b.hi));
+  }
+  return boxes.map(b => { const m = [0, 0, 0];
+    for (let i = b.lo; i < b.hi; i++) for (let c = 0; c < 3; c++) m[c] += s[idx[i] * 3 + c];
+    return m.map(v => Math.round(v / (b.hi - b.lo))); });
+}
+
+function lzw(px) {                         // GIF LZW, min code size 8; fixed-size hash table instead of a Map (hot loop)
+  const o = new Buf(), H = new Int32Array(8192).fill(-1), K = new Int32Array(8192), V = new Int32Array(8192);
+  let cur = 0, nb = 0, size = 9, max = 511, next = 258;
+  const emit = c => { cur |= c << nb; nb += size; while (nb >= 8) { o.p(cur & 255); cur >>>= 8; nb -= 8; }
+    if (next > max && size < 12) { size++; max = (1 << size) - 1; } };
+  emit(256);
+  let pre = px[0];
+  for (let i = 1; i < px.length; i++) {
+    const k = px[i], key = pre << 8 | k;
+    let h = (key * 2654435761) & 8191, c;
+    while ((c = H[h]) !== -1 && K[h] !== key) h = (h + 1) & 8191;
+    if (c !== -1) { pre = V[h]; continue; }
+    emit(pre);
+    if (next < 4096) { H[h] = next; K[h] = key; V[h] = next++; } else { emit(256); H.fill(-1); size = 9; max = 511; next = 258; }
+    pre = k;
+  }
+  emit(pre); emit(257); if (nb > 0) o.p(cur & 255);
+  return o.get();
+}
+
+async function gifEncode(frames, w, h, onFrame) {   // global 256-colour median cut + Floyd-Steinberg; yields between frames
+  const smp = [];
+  for (let f = 0; f < frames.length; f += 4) { const d = frames[f].data; for (let i = 0; i < d.length; i += 160) smp.push(d[i], d[i + 1], d[i + 2]); }
+  const pal = medianCut(Uint8Array.from(smp), 256);
+  const lut = new Uint8Array(32768);       // 15-bit colour -> nearest palette index
+  for (let k = 0; k < 32768; k++) {
+    const r = (k >> 10 & 31) * 8 + 4, g = (k >> 5 & 31) * 8 + 4, b = (k & 31) * 8 + 4; let best = 0, bd = 1e9;
+    for (let j = 0; j < pal.length; j++) { const e = pal[j], dd = (e[0] - r) ** 2 + (e[1] - g) ** 2 + (e[2] - b) ** 2; if (dd < bd) { bd = dd; best = j; } }
+    lut[k] = best;
+  }
+  const o = new Buf();
+  for (const ch of 'GIF89a') o.p(ch.charCodeAt(0));
+  o.w(w); o.w(h); o.p(0xF7); o.p(0); o.p(0);
+  for (let i = 0; i < 256; i++) { const e = pal[i] || [0, 0, 0]; o.p(e[0]); o.p(e[1]); o.p(e[2]); }
+  o.p(0x21); o.p(0xFF); o.p(11); for (const ch of 'NETSCAPE2.0') o.p(ch.charCodeAt(0)); o.p(3); o.p(1); o.w(0); o.p(0);
+  for (let f = 0; f < frames.length; f++) {
+    const d = frames[f].data, px = new Uint8Array(w * h);
+    let e0 = new Float32Array((w + 2) * 3), e1 = new Float32Array((w + 2) * 3);
+    for (let y = 0; y < h; y++) {
+      e1.fill(0);
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4, j = (x + 1) * 3, v = [0, 0, 0];
+        for (let c = 0; c < 3; c++) v[c] = Math.min(255, Math.max(0, d[i + c] + e0[j + c])) | 0;
+        const q = lut[v[0] >> 3 << 10 | v[1] >> 3 << 5 | v[2] >> 3], e = pal[q];
+        px[y * w + x] = q;
+        for (let c = 0; c < 3; c++) { const er = v[c] - e[c];
+          e0[j + 3 + c] += er * 7 / 16; e1[j - 3 + c] += er * 3 / 16; e1[j + c] += er * 5 / 16; e1[j + 3 + c] += er / 16; }
+      }
+      [e0, e1] = [e1, e0];
+    }
+    o.p(0x21); o.p(0xF9); o.p(4); o.p(0x04); o.w(Math.round((f + 1) * 100 / FPS) - Math.round(f * 100 / FPS)); o.p(0); o.p(0);
+    o.p(0x2C); o.w(0); o.w(0); o.w(w); o.w(h); o.p(0); o.p(8);
+    const data = lzw(px);
+    for (let i = 0; i < data.length; i += 255) { const n = Math.min(255, data.length - i); o.p(n); for (let j = 0; j < n; j++) o.p(data[i + j]); }
+    o.p(0);
+    onFrame && onFrame(f + 1);
+    await tick();
+  }
+  o.p(0x3B);
+  return o.get();
+}
+
+// ---------------------------------------------------------------- export
+const tick = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });   // not throttled in background tabs
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const OUT = Object.assign(document.createElement('canvas'), { width: EW, height: EH }), ox2 = OUT.getContext('2d', { alpha: false });
+let rec = false;                           // while recording video, the live loop keeps OUT current
+function stamp() {                         // copy of the export frame (cv is EW x EH right now) with a small © mark: this is what GIF and MP4 export
+  const s = Math.round(EW / 50);
+  ox2.drawImage(cv, 0, 0);
+  ox2.font = `500 ${s}px system-ui,sans-serif`; ox2.textAlign = 'right'; ox2.fillStyle = 'rgba(255,255,255,.6)';
+  ox2.fillText('© CARD101', EW - s * 1.6, EH - s * 1.6);
+}
+function save(blob, ext) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name + '.' + ext; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); }
+function shrink(src, w, h) {               // halve repeatedly before the final resize to avoid aliasing
+  let c = src;
+  while (c.width / 2 > w) { const n = document.createElement('canvas'); n.width = Math.round(c.width / 2); n.height = Math.round(c.height / 2);
+    const x = n.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, n.width, n.height); c = n; }
+  const n = document.createElement('canvas'); n.width = w; n.height = h;
+  const x = n.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, w, h);
+  return x.getImageData(0, 0, w, h);
+}
+async function job(fn) {
+  cardA = 1; busy = true; $('out').dataset.o = 0; $('export').disabled = true; setProg(0);
+  try { await fn(); } catch (e) { say('Export failed: ' + e.message, 1); console.error(e); }
+  setProg(0); busy = false; rec = false; fit(); $('export').disabled = false;
+}
+$('gif').onclick = () => job(async () => {
+  const GW = EW / 2, GH = EH / 2, fr = [];   // 9:16 at half size: a full 1080x1920 GIF is ~4x the bytes and memory
+  for (let f = 0; f < N; f++) {
+    const p = TAU * f / N; exportFrame(autoPose(p), p); fr.push(shrink(OUT, GW, GH));
+    say(`Rendering frame ${f + 1}/${N}`); setProg((f + 1) / N / 2); await tick();
+  }
+  const bytes = await gifEncode(fr, GW, GH, k => { say(`Encoding frame ${k}/${N}`); setProg(.5 + k / N / 2); });
+  save(new Blob([bytes], { type: 'image/gif' }), 'gif');
+  say(`GIF saved · ${(bytes.length / 1e6).toFixed(1)} MB · ${GW}×${GH}`);
+});
+$('vid').onclick = () => job(async () => {
+  const mt = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+  if (!mt) throw new Error('this browser cannot record video');
+  const mr = new MediaRecorder(OUT.captureStream(VFPS), { mimeType: mt, videoBitsPerSecond: 12e6 }), ch = [];
+  mr.ondataavailable = ev => ch.push(ev.data);
+  const done = new Promise(r => mr.onstop = r);
+  rec = true; te0 = performance.now(); mr.start();     // the live loop feeds the recorder for exactly one period
+  say('Recording one loop…'); const t1 = performance.now();
+  const iv = setInterval(() => setProg(Math.min(1, (performance.now() - t1) / (PERIOD * 1000))), 100);
+  await sleep(PERIOD * 1000); clearInterval(iv);
+  mr.stop(); await done; rec = false;
+  const blob = new Blob(ch, { type: mt.split(';')[0] }), ext = mt.startsWith('video/mp4') ? 'mp4' : 'webm';
+  save(blob, ext);
+  say(`Video saved · ${(blob.size / 1e6).toFixed(1)} MB · ${ext} · ${EW}×${EH}`);
+});
+
+// ---------------------------------------------------------------- one page: white card -> your image -> export
+let fade = 0;
+function look(p) {                          // select a look; fade-through while switching
+  document.querySelectorAll('.word').forEach(b => b.setAttribute('aria-pressed', +b.dataset.p === p));
+  $('ink').hidden = p !== 2;                // glyph colour only applies to Burst
+  const n = ++fade;
+  if (p === preset) { cv.style.opacity = 1; return; }
+  cv.style.opacity = 0;
+  setTimeout(() => { if (n === fade) { preset = p; cv.style.opacity = 1; } }, 140);
+}
+const arm = () => { armed = true; document.body.classList.add('armed'); };      // summon the card (first hover on a look, or an image arriving)
+document.querySelectorAll('.word').forEach(b => { b.onpointerenter = arm; b.onclick = () => { arm(); look(+b.dataset.p); }; });
+const start = () => document.body.classList.add('started');      // card picked: big title gives way to the small one
+const choose = () => busy || (start(), $('file').click());
+$('pick').onclick = choose;
+$('export').onclick = () => $('out').dataset.o = 1;      // Export -> GIF | MP4
+const talk = open => {                     // contact drawer
+  document.body.classList.toggle('talk', open); $('drawer').inert = !open;
+  (open ? $('shut') : $('talk')).focus();
+};
+$('talk').onclick = () => talk(true);
+$('shut').onclick = () => talk(false);
+addEventListener('click', e => {
+  if (document.body.classList.contains('talk')) { if (!e.target.closest('#drawer,#talk')) talk(false); return; }   // outside click only closes
+  if (!e.target.closest('#out')) $('out').dataset.o = 0;
+  if (!e.target.closest('button,input,a') && onCard(e)) choose();   // click the card = replace the image
+});
+addEventListener('keydown', e => e.key === 'Escape' && ($('out').dataset.o = 0, talk(false)));
+$('ink').oninput = e => { asciiRGB = [1, 3, 5].map(i => parseInt(e.target.value.slice(i, i + 2), 16) / 255); };
+$('file').onchange = e => { loadFile(e.target.files[0]); e.target.value = ''; };
+addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drag'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drag'); });
+addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drag'); loadFile(e.dataTransfer.files[0]); });
+addEventListener('paste', e => loadFile([...(e.clipboardData?.files || [])][0]));
+const c0 = document.createElement('canvas'); c0.width = 600; c0.height = 900;     // white stand-in card
+const x0 = c0.getContext('2d'); x0.fillStyle = '#e8e8e8'; x0.fillRect(0, 0, 600, 900);
+load(c0, true); look(0);
+</script>
+</body>
+</html>
